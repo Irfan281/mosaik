@@ -6,6 +6,7 @@ const $ = (id) => document.getElementById(id);
 const sources = [null, null]; // { kind:'image'|'video', el, w, h, duration, thumb }
 let seed = (Math.random() * 1e9) | 0;
 let view = 'carousel';
+let mode = 'carousel';
 let ratio = [4, 5];
 let previewFx = null;
 let previewFrame = 0;
@@ -14,6 +15,9 @@ let busy = false;
 const urls = [];
 
 const settings = () => ({
+  mode,
+  fps: FPS,
+  transition: +$('trans').value,
   duration: +$('dur').value,
   spread: +$('spread').value,
   flicker: +$('flick').value,
@@ -115,6 +119,20 @@ function onSourcesChanged() {
   if (ready) buildPreview();
 }
 
+// ---------- mode ----------
+document.querySelectorAll('#modes button').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('#modes button').forEach((x) => x.classList.toggle('on', x === b));
+  mode = b.dataset.mode;
+  const single = mode === 'single';
+  document.querySelector('.nA').textContent = single ? 'First' : 'Left';
+  document.querySelector('.nB').textContent = single ? 'Second' : 'Right';
+  $('ratioTitle').textContent = single ? 'Video ratio' : 'Ratio per slide';
+  $('tabs').hidden = single;
+  $('transRow').hidden = !single;
+  syncOutputs();
+  if (sources[0] && sources[1]) buildPreview();
+}));
+
 // ---------- ratio ----------
 document.querySelectorAll('#ratios button').forEach((b) => b.addEventListener('click', () => {
   document.querySelectorAll('#ratios button').forEach((x) => x.classList.toggle('on', x === b));
@@ -128,12 +146,13 @@ const spreadLabel = (v) => (v < 0.8 ? 'thin' : v > 1.3 ? 'wide' : 'normal');
 const speedLabel = (v) => (v === 0 ? 'still' : v < 0.7 ? 'slow' : v > 1.4 ? 'fast' : 'normal');
 function syncOutputs() {
   $('durOut').textContent = `${$('dur').value} s`;
+  $('transOut').textContent = `${(+$('trans').value).toFixed(1)} s`;
   $('spreadOut').textContent = spreadLabel(+$('spread').value);
   $('flickOut').textContent = speedLabel(+$('flick').value);
   const [w, h] = slideSize(+$('quality').value);
-  $('ratioNote').textContent = `Slide ${w}×${h} · Panorama ${w * 2}×${h}`;
+  $('ratioNote').textContent = mode === 'single' ? `Video ${w}×${h}` : `Slide ${w}×${h} · Panorama ${w * 2}×${h}`;
 }
-['dur', 'spread', 'flick', 'grid', 'zoom', 'quality'].forEach((id) => $(id).addEventListener('input', () => {
+['dur', 'trans', 'spread', 'flick', 'grid', 'zoom', 'quality'].forEach((id) => $(id).addEventListener('input', () => {
   syncOutputs();
   if (sources[0] && sources[1]) buildPreview();
 }));
@@ -154,8 +173,8 @@ function buildPreview() {
   const [w, h] = slideSize(1080);
   const k = 450 / Math.max(w, h);
   prevW = even(w * k); prevH = even(h * k);
-  prevPano = makeCanvas(prevW * 2, prevH);
   previewFx = new MosaicEffect({ slideW: prevW, slideH: prevH, sources, seed, ...s });
+  prevPano = makeCanvas(previewFx.PW, prevH);
   previewFrame = 0;
   sources.forEach((src) => { if (src.kind === 'video') src.el.play().catch(() => {}); });
   $('stage').classList.add('ready');
@@ -164,7 +183,7 @@ function buildPreview() {
 
 function sizeViewCanvas() {
   const c = $('view');
-  c.width = view === 'carousel' ? prevW * 2 + GAP : prevW * 2;
+  c.width = mode === 'single' ? prevW : view === 'carousel' ? prevW * 2 + GAP : prevW * 2;
   c.height = prevH;
 }
 
@@ -173,7 +192,7 @@ function drawView() {
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, c.width, c.height);
-  if (view === 'pano') { ctx.drawImage(prevPano, 0, 0); return; }
+  if (mode === 'single' || view === 'pano') { ctx.drawImage(prevPano, 0, 0); return; }
   for (let i = 0; i < 2; i++) {
     const x = i * (prevW + GAP);
     ctx.drawImage(prevPano, i * prevW, 0, prevW, prevH, x, 0, prevW, prevH);
@@ -205,10 +224,12 @@ function seekTo(v, t) {
   });
 }
 
-async function prepareFrame(f) {
-  const t = f / FPS;
-  await Promise.all(sources.map((s) => {
+// In single mode the second video starts playing when the transition starts.
+async function prepareFrame(f, fx, total) {
+  const startB = fx.single ? fx.transitionFrames(total).a : 0;
+  await Promise.all(sources.map((s, i) => {
     if (s.kind !== 'video') return null;
+    const t = Math.max(0, f - (i === 1 ? startB : 0)) / FPS;
     const d = Math.max(0.05, s.duration - 0.04);
     return seekTo(s.el, t % d);
   }));
@@ -291,6 +312,29 @@ async function exportWebCodecs() {
     if (k < 1) { sW = even(sW * k); sH = even(sH * k); slideCfg = await findConfig(sW, sH, bitrateFor(sW, sH)); }
   }
   if (!slideCfg) throw new Error('H.264 not supported');
+  const fx = new MosaicEffect({ slideW: sW, slideH: sH, sources, seed, ...s });
+  if (fx.single) {
+    const frame = makeCanvas(sW, sH);
+    const fctx = frame.getContext('2d');
+    const t = makeTrack('video', sW, sH, slideCfg);
+    for (let f = 0; f < total; f++) {
+      await prepareFrame(f, fx, total);
+      fx.render(fctx, f, total);
+      if (t.error) throw t.error;
+      const vf = new VideoFrame(frame, { timestamp: Math.round(f * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
+      t.encoder.encode(vf, { keyFrame: f % (FPS * 2) === 0 });
+      vf.close();
+      while (t.encoder.encodeQueueSize > 3) await new Promise((r) => setTimeout(r, 4));
+      if (f % 5 === 0) setStatus(`Rendering frame ${f + 1} of ${total}…`, (f + 1) / total * 0.95);
+    }
+    setStatus('Saving video…', 0.97);
+    await t.encoder.flush();
+    t.encoder.close();
+    if (t.error) throw t.error;
+    setStatus('Done!', 1);
+    return [{ name: 'video', blob: t.writer.finish(), w: sW, h: sH, ext: 'mp4' }];
+  }
+
   let panoW = sW * 2, panoH = sH;
   let panoCfg = await findConfig(panoW, panoH, bitrateFor(panoW, panoH));
   for (const maxSide of [1920, 1280]) { // hardware encoders often cap the width
@@ -300,7 +344,6 @@ async function exportWebCodecs() {
     panoCfg = await findConfig(panoW, panoH, bitrateFor(panoW, panoH));
   }
 
-  const fx = new MosaicEffect({ slideW: sW, slideH: sH, sources, seed, ...s });
   const pano = makeCanvas(sW * 2, sH);
   const panoCtx = pano.getContext('2d');
   const panoOut = panoW === sW * 2 ? pano : makeCanvas(panoW, panoH);
@@ -317,7 +360,7 @@ async function exportWebCodecs() {
   }, t: makeTrack('panorama', panoW, panoH, panoCfg) });
 
   for (let f = 0; f < total; f++) {
-    await prepareFrame(f);
+    await prepareFrame(f, fx, total);
     fx.render(panoCtx, f, total);
     for (const tr of tracks) {
       if (tr.t.error) throw tr.t.error;
@@ -348,11 +391,11 @@ async function exportRecorder() {
   const ext = mime.includes('mp4') ? 'mp4' : 'webm';
 
   const fx = new MosaicEffect({ slideW, slideH, sources, seed, ...s });
-  const pano = document.createElement('canvas'); pano.width = slideW * 2; pano.height = slideH;
-  const slides = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = slideW; c.height = slideH; return c; });
-  const outs = [
-    { name: 'slide-1', canvas: slides[0] }, { name: 'slide-2', canvas: slides[1] }, { name: 'panorama', canvas: pano },
-  ].map((o) => {
+  const pano = document.createElement('canvas'); pano.width = fx.PW; pano.height = slideH;
+  const slides = fx.single ? [] : [0, 1].map(() => { const c = document.createElement('canvas'); c.width = slideW; c.height = slideH; return c; });
+  const targets = fx.single ? [{ name: 'video', canvas: pano }]
+    : [{ name: 'slide-1', canvas: slides[0] }, { name: 'slide-2', canvas: slides[1] }, { name: 'panorama', canvas: pano }];
+  const outs = targets.map((o) => {
     const stream = o.canvas.captureStream(0);
     const rec = new MediaRecorder(stream, { mimeType: mime || undefined, videoBitsPerSecond: 8e6 });
     const parts = [];
@@ -364,7 +407,7 @@ async function exportRecorder() {
   const pctx = pano.getContext('2d');
   let next = performance.now();
   for (let f = 0; f < total; f++) {
-    await prepareFrame(f);
+    await prepareFrame(f, fx, total);
     fx.render(pctx, f, total);
     slides.forEach((c, i) => c.getContext('2d').drawImage(pano, i * slideW, 0, slideW, slideH, 0, 0, slideW, slideH));
     outs.forEach((o) => o.track.requestFrame && o.track.requestFrame());
@@ -383,12 +426,12 @@ function showResults(outs) {
   urls.splice(0).forEach((u) => URL.revokeObjectURL(u));
   const box = $('files');
   box.innerHTML = '';
-  const nice = { 'slide-1': 'Slide 1 · left', 'slide-2': 'Slide 2 · right', panorama: 'Full panorama' };
+  const nice = { 'slide-1': 'Slide 1 · left', 'slide-2': 'Slide 2 · right', panorama: 'Full panorama', video: 'Video' };
   const files = [];
   for (const o of outs) {
     const fname = `mosaik-${o.name}.${o.ext}`;
     const file = new File([o.blob], fname, { type: o.blob.type || 'video/mp4' });
-    if (o.name.startsWith('slide')) files.push(file);
+    if (o.name.startsWith('slide') || o.name === 'video') files.push(file);
     const url = URL.createObjectURL(file);
     urls.push(url);
     const div = document.createElement('div');
@@ -399,9 +442,12 @@ function showResults(outs) {
     box.appendChild(div);
   }
   const hasMp4 = outs.every((o) => o.ext === 'mp4');
-  $('resultHint').textContent = 'Post Slide 1 then Slide 2 as a carousel. On Threads, pinch the carousel to see it as one panorama.' +
+  const single = outs.length === 1;
+  $('resultHint').textContent = (single ? 'Your video is ready to post.'
+    : 'Post Slide 1 then Slide 2 as a carousel. On Threads, pinch the carousel to see it as one panorama.') +
     (hasMp4 ? '' : " This browser can only make WebM; if an app won't take it, try the latest Chrome.");
   const share = $('shareCarousel');
+  share.textContent = single ? 'Share video' : 'Share both slides (carousel)';
   share.hidden = !(navigator.canShare && navigator.canShare({ files }));
   share.onclick = async () => { try { await navigator.share({ files }); } catch {} };
   $('results').hidden = false;

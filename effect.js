@@ -25,16 +25,20 @@ export function makeCanvas(w, h) {
 }
 
 export class MosaicEffect {
-  // opts: { slideW, slideH, sources:[{el,w,h}, {el,w,h}], seed, spread, flicker, zoom, grid }
+  // opts: { mode:'carousel'|'single', slideW, slideH, sources:[{el,w,h}, {el,w,h}], seed, spread, flicker, zoom, grid,
+  //         transition (seconds, single mode), fps }
+  // carousel: canvas is two slides wide (A left, B right, mosaic seam in the middle).
+  // single:   canvas is one frame; A fills it, then a mosaic seam sweeps across and B takes over.
   constructor(opts) {
     this.o = opts;
+    this.single = opts.mode === 'single';
     this.W = opts.slideW;
     this.H = opts.slideH;
-    this.PW = this.W * 2;
+    this.PW = this.single ? this.W : this.W * 2;
     const roughCell = Math.min(this.W, this.H) / CELLS_ON_SHORT_SIDE;
     this.colsPerSlide = Math.max(4, Math.round(this.W / roughCell));
     this.cs = this.W / this.colsPerSlide;
-    this.cols = this.colsPerSlide * 2;
+    this.cols = this.single ? this.colsPerSlide : this.colsPerSlide * 2;
     this.rows = Math.ceil(this.H / this.cs);
     this.layers = [makeCanvas(this.PW, this.H), makeCanvas(this.PW, this.H)];
     this.small = [makeCanvas(this.cols, this.rows), makeCanvas(this.cols, this.rows)];
@@ -49,10 +53,31 @@ export class MosaicEffect {
     for (let i = 0; i < n; i++) { this.u[i] = this.rand(); this.f[i] = this.rand(); }
   }
 
-  // Probability that a cell shows source B, by horizontal position.
-  pB(col) {
+  // Where the seam is, in canvas pixels. Carousel: fixed between the slides.
+  // Single: it sweeps from beyond the right edge to beyond the left edge during the transition,
+  // like panning across the carousel panorama.
+  seamX(frame, totalFrames) {
+    if (!this.single) return this.W;
+    const { a, b } = this.transitionFrames(totalFrames);
+    let p = b > a ? (frame - a) / (b - a) : (frame >= a ? 1 : 0);
+    p = Math.min(1, Math.max(0, p));
+    p = p * p * (3 - 2 * p); // ease in-out
+    const margin = 0.45 * (this.o.spread || 1) * this.W;
+    return (this.W + margin) - p * (this.W + 2 * margin);
+  }
+
+  // Transition window [a, b] in frames, centred in the video.
+  transitionFrames(totalFrames) {
+    const fps = this.o.fps || 30;
+    const len = Math.min(totalFrames - 2, Math.round((this.o.transition || 1.5) * fps));
+    const a = Math.round((totalFrames - len) / 2);
+    return { a, b: a + len };
+  }
+
+  // Probability that a cell shows source B, by horizontal position and seam.
+  pB(col, seam) {
     const cx = (col + 0.5) * this.cs;
-    const d = (cx - this.W) / this.W; // distance from the seam, in slide widths
+    const d = (cx - seam) / this.W; // distance from the seam, in slide widths
     const s = 0.1 * (this.o.spread || 1);
     return 1 / (1 + Math.exp(-d / s));
   }
@@ -66,9 +91,10 @@ export class MosaicEffect {
     ctx.filter = 'blur(24px)';
     ctx.drawImage(src.el, 0, 0, src.w, src.h, -40, -40, this.PW + 80, H + 80);
     ctx.restore();
-    // Each source fills a box wider than its slide so it can show through the seam.
-    const boxW = W * 1.6, boxH = H;
-    const centerX = idx === 0 ? W * 0.5 : W * 1.5;
+    // Carousel: each source fills a box wider than its slide so it can show through the seam.
+    // Single: each source fills the whole frame.
+    const boxW = this.single ? W : W * 1.6, boxH = H;
+    const centerX = this.single ? W * 0.5 : (idx === 0 ? W * 0.5 : W * 1.5);
     const z = 1 + (this.o.zoom ? 0.07 * t01 : 0);
     const scale = Math.max(boxW / src.w, boxH / src.h) * z;
     const dw = src.w * scale, dh = src.h * scale;
@@ -98,9 +124,14 @@ export class MosaicEffect {
 
     ctx.drawImage(this.layers[0], 0, 0);
     const cs = this.cs;
+    const seam = this.seamX(frame, totalFrames);
     for (let c = 0; c < this.cols; c++) {
-      const p = this.pB(c);
-      const homeB = c >= this.colsPerSlide;
+      const p = this.pB(c, seam);
+      if (this.single && (p < 1e-4 || p > 1 - 1e-4)) { // far from the seam: whole column is A or B
+        if (p > 0.5) ctx.drawImage(this.layers[1], c * cs, 0, cs, this.H, c * cs, 0, cs, this.H);
+        continue;
+      }
+      const homeB = (c + 0.5) * cs >= seam;
       for (let r = 0; r < this.rows; r++) {
         const i = r * this.cols + c;
         const useB = this.u[i] < p;

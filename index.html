@@ -18,26 +18,40 @@
     </header>
 
     <section class="block">
-      <div class="label"><span>01</span> Media</div>
+      <div class="label"><span>01</span> Mode</div>
+      <div class="modes" id="modes">
+        <button type="button" data-mode="carousel" class="on">
+          <i class="ic-carousel" aria-hidden="true"><b></b><b></b></i>
+          <span>Carousel panorama<small>Two slides that join into one panorama</small></span>
+        </button>
+        <button type="button" data-mode="single">
+          <i class="ic-single" aria-hidden="true"><b></b></i>
+          <span>Single video<small>One video: media 1 turns into media 2 through the mosaic</small></span>
+        </button>
+      </div>
+    </section>
+
+    <section class="block">
+      <div class="label"><span>02</span> Media</div>
       <div class="pickers">
         <label class="pick" id="pickA">
           <input type="file" accept="image/*,video/*" data-idx="0">
-          <span class="ph"><b>+</b>Left<small>photo / video</small></span>
+          <span class="ph"><b>+</b><em class="nA">Left</em><small>photo / video</small></span>
           <img alt=""><video muted loop playsinline></video>
           <span class="tag"></span>
         </label>
         <label class="pick" id="pickB">
           <input type="file" accept="image/*,video/*" data-idx="1">
-          <span class="ph"><b>+</b>Right<small>photo / video</small></span>
+          <span class="ph"><b>+</b><em class="nB">Right</em><small>photo / video</small></span>
           <img alt=""><video muted loop playsinline></video>
           <span class="tag"></span>
         </label>
       </div>
-      <button class="link" id="swap" type="button" disabled>⇄ Swap left and right</button>
+      <button class="link" id="swap" type="button" disabled>⇄ Swap order</button>
     </section>
 
     <section class="block">
-      <div class="label"><span>02</span> Ratio per slide</div>
+      <div class="label"><span>03</span> <em id="ratioTitle">Ratio per slide</em></div>
       <div class="ratios" id="ratios">
         <button type="button" data-r="4:5" class="on"><i style="--w:4;--h:5"></i>4:5<small>Feed</small></button>
         <button type="button" data-r="9:16"><i style="--w:9;--h:16"></i>9:16<small>Story</small></button>
@@ -50,8 +64,8 @@
     </section>
 
     <section class="block">
-      <div class="label"><span>03</span> Preview
-        <div class="tabs" role="tablist">
+      <div class="label"><span>04</span> Preview
+        <div class="tabs" id="tabs" role="tablist">
           <button type="button" class="tab on" data-view="carousel">Carousel</button>
           <button type="button" class="tab" data-view="pano">Panorama</button>
         </div>
@@ -63,9 +77,12 @@
     </section>
 
     <details class="block settings">
-      <summary class="label"><span>04</span> Settings <em>+</em></summary>
+      <summary class="label"><span>05</span> Settings <em>+</em></summary>
       <label>Duration <output id="durOut"></output>
         <input type="range" id="dur" min="3" max="30" step="1" value="6">
+      </label>
+      <label id="transRow" hidden>Transition length <output id="transOut"></output>
+        <input type="range" id="trans" min="0.5" max="4" step="0.1" value="1.5">
       </label>
       <label>Seam width <output id="spreadOut"></output>
         <input type="range" id="spread" min="0.5" max="2" step="0.1" value="1">
@@ -91,7 +108,7 @@
     </div>
 
     <section class="block results" id="results" hidden>
-      <div class="label"><span>05</span> Result</div>
+      <div class="label"><span>06</span> Result</div>
       <p class="note" id="resultHint"></p>
       <button type="button" class="primary" id="shareCarousel" hidden>Share both slides (carousel)</button>
       <div class="files" id="files"></div>

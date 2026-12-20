@@ -23,6 +23,22 @@ h1 { font-size: clamp(38px, 11vw, 60px); line-height: .98; letter-spacing: -.045
 .link { font: 500 13px var(--mono); color: var(--dim); padding: 10px 0 0; text-decoration: underline; text-underline-offset: 3px; }
 .link:not(:disabled):active { color: var(--fg); }
 
+/* modes */
+.modes { display: grid; gap: 8px; }
+.modes button { display: flex; align-items: center; gap: 14px; text-align: left; border: 1px solid var(--line2); padding: 14px; transition: background .15s, color .15s; }
+.modes button span { display: grid; gap: 2px; font: 700 14px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.modes small { font: 400 12px/1.4 var(--mono); color: var(--dim); text-transform: none; letter-spacing: 0; }
+.modes button.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.modes button.on small { color: #555; }
+.modes i { display: flex; gap: 3px; flex: none; }
+.modes i b { display: block; width: 18px; height: 24px; border: 1.5px solid currentColor;
+  background: repeating-linear-gradient(90deg, transparent 0 5px, currentColor 5px 6px); background-size: 6px 100%; }
+.ic-carousel b:first-child { background: none; }
+.ic-single b { width: 22px; background: linear-gradient(90deg, transparent 45%, currentColor 45% 55%, transparent 55%),
+  repeating-linear-gradient(0deg, transparent 0 5px, currentColor 5px 6px); }
+.label em { font-style: normal; }
+.ph em { font-style: normal; }
+
 /* pickers */
 .pickers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .pick { position: relative; aspect-ratio: 4 / 5; border: 1px solid var(--line2); overflow: hidden; cursor: pointer;
@@ -34,7 +50,7 @@ h1 { font-size: clamp(38px, 11vw, 60px); line-height: .98; letter-spacing: -.045
   font: 600 13px var(--mono); letter-spacing: .12em; text-transform: uppercase; }
 .ph b { font-size: 26px; font-weight: 300; line-height: 1; }
 .ph small { color: var(--dim); font-weight: 400; letter-spacing: .05em; text-transform: none; }
-.pick img, .pick video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; filter: grayscale(1) contrast(1.05); }
+.pick img, .pick video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
 .pick.img img, .pick.vid video { display: block; }
 .pick.img .ph, .pick.vid .ph { display: none; }
 .tag { position: absolute; left: 8px; top: 8px; z-index: 2; background: var(--fg); color: var(--bg); font: 700 10px/1 var(--mono);
