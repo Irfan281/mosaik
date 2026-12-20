@@ -1,4 +1,5 @@
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 :root { --bg: #000; --fg: #fff; --dim: #8a8a8a; --line: #262626; --line2: #3a3a3a; --mono: ui-monospace, "SF Mono", "Roboto Mono", Menlo, Consolas, monospace; }
 html, body { margin: 0; background: var(--bg); color: var(--fg);
   font: 16px/1.5 "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
@@ -12,7 +13,7 @@ button:disabled { opacity: .35; cursor: default; }
   conic-gradient(var(--fg) 25%, transparent 0 50%, var(--fg) 0 75%, transparent 0) 0 0 / 9px 9px; outline: 1px solid var(--fg); }
 h1 { font-size: clamp(38px, 11vw, 60px); line-height: .98; letter-spacing: -.045em; margin: 28px 0 14px; font-weight: 800; }
 .outline { color: transparent; -webkit-text-stroke: 1.2px var(--fg); }
-.sub { color: var(--dim); margin: 0; font-size: 15px; max-width: 46ch; }
+.sub { color: var(--dim); margin: 18px 0 0; font-size: 15px; max-width: 46ch; }
 
 /* blocks */
 .block { margin-top: 30px; }
