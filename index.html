@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>MOSAIK — two photos or videos, one panorama</title>
+  <meta name="description" content="Merge two photos or videos into a panorama video with a living mosaic seam, ready to post as a carousel.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 4'%3E%3Crect width='4' height='4'/%3E%3Crect x='2' width='2' height='2' fill='%23fff'/%3E%3Crect y='2' x='1' width='1' height='1' fill='%23fff'/%3E%3Crect y='3' x='3' width='1' height='1' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <div class="brand"><span class="logo" aria-hidden="true"></span>MOSAIK</div>
+      <h1>Two frames.<br><span class="outline">One panorama.</span></h1>
+      <p class="sub">Pick two photos or videos. The seam between them turns into a living mosaic of squares. You get two slides for a carousel, plus one full panorama video.</p>
+    </header>
+
+    <section class="block">
+      <div class="label"><span>01</span> Media</div>
+      <div class="pickers">
+        <label class="pick" id="pickA">
+          <input type="file" accept="image/*,video/*" data-idx="0">
+          <span class="ph"><b>+</b>Left<small>photo / video</small></span>
+          <img alt=""><video muted loop playsinline></video>
+          <span class="tag"></span>
+        </label>
+        <label class="pick" id="pickB">
+          <input type="file" accept="image/*,video/*" data-idx="1">
+          <span class="ph"><b>+</b>Right<small>photo / video</small></span>
+          <img alt=""><video muted loop playsinline></video>
+          <span class="tag"></span>
+        </label>
+      </div>
+      <button class="link" id="swap" type="button" disabled>⇄ Swap left and right</button>
+    </section>
+
+    <section class="block">
+      <div class="label"><span>02</span> Ratio per slide</div>
+      <div class="ratios" id="ratios">
+        <button type="button" data-r="4:5" class="on"><i style="--w:4;--h:5"></i>4:5<small>Feed</small></button>
+        <button type="button" data-r="9:16"><i style="--w:9;--h:16"></i>9:16<small>Story</small></button>
+        <button type="button" data-r="3:4"><i style="--w:3;--h:4"></i>3:4<small>Portrait</small></button>
+        <button type="button" data-r="1:1"><i style="--w:1;--h:1"></i>1:1<small>Square</small></button>
+        <button type="button" data-r="4:3"><i style="--w:4;--h:3"></i>4:3<small>Landscape</small></button>
+        <button type="button" data-r="16:9"><i style="--w:16;--h:9"></i>16:9<small>Wide</small></button>
+      </div>
+      <p class="note" id="ratioNote"></p>
+    </section>
+
+    <section class="block">
+      <div class="label"><span>03</span> Preview
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab on" data-view="carousel">Carousel</button>
+          <button type="button" class="tab" data-view="pano">Panorama</button>
+        </div>
+      </div>
+      <div class="stage" id="stage">
+        <canvas id="view"></canvas>
+        <div class="empty" id="empty"><div class="grid-art" aria-hidden="true"></div>Preview appears once both are picked</div>
+      </div>
+    </section>
+
+    <details class="block settings">
+      <summary class="label"><span>04</span> Settings <em>+</em></summary>
+      <label>Duration <output id="durOut"></output>
+        <input type="range" id="dur" min="3" max="30" step="1" value="6">
+      </label>
+      <label>Seam width <output id="spreadOut"></output>
+        <input type="range" id="spread" min="0.5" max="2" step="0.1" value="1">
+      </label>
+      <label>Flicker speed <output id="flickOut"></output>
+        <input type="range" id="flick" min="0" max="2.5" step="0.1" value="1">
+      </label>
+      <label class="check"><input type="checkbox" id="grid" checked><span></span> Grid lines</label>
+      <label class="check"><input type="checkbox" id="zoom" checked><span></span> Slow zoom</label>
+      <label>Quality
+        <select id="quality">
+          <option value="1080">High · 1080px short side</option>
+          <option value="720">Light · 720px short side</option>
+        </select>
+      </label>
+      <button type="button" class="link" id="reseed">↻ Shuffle mosaic pattern</button>
+    </details>
+
+    <button id="go" class="primary" type="button" disabled>Make video</button>
+    <div class="progress" id="progress" hidden>
+      <div class="bar"><span id="bar"></span></div>
+      <p id="status">Getting ready…</p>
+    </div>
+
+    <section class="block results" id="results" hidden>
+      <div class="label"><span>05</span> Result</div>
+      <p class="note" id="resultHint"></p>
+      <button type="button" class="primary" id="shareCarousel" hidden>Share both slides (carousel)</button>
+      <div class="files" id="files"></div>
+    </section>
+
+    <footer>
+      <p>Everything runs on your device. Nothing is uploaded.<br>Videos are silent, add your own music when you post.</p>
+    </footer>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
