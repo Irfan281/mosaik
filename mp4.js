@@ -31,15 +31,10 @@ export class Mp4Writer {
     const firstOffset = ftyp.length + moov.length + mdatHeader;
     moov = this._moov(firstOffset);
 
-    const total = ftyp.length + moov.length + mdatHeader + mdatPayload;
-    const out = new Uint8Array(total);
-    let p = 0;
-    out.set(ftyp, p); p += ftyp.length;
-    out.set(moov, p); p += moov.length;
-    out.set(u32(mdatHeader + mdatPayload), p); p += 4;
-    out.set(str('mdat'), p); p += 4;
-    for (const s of this.samples) { out.set(s.data, p); p += s.data.length; }
-    return new Blob([out], { type: 'video/mp4' });
+    // Hand the pieces to the Blob as they are: copying them into one array first would
+    // need twice the memory, which hurts on phones when a long carousel is exported.
+    const mdat = concat(u32(mdatHeader + mdatPayload), str('mdat'));
+    return new Blob([ftyp, moov, mdat, ...this.samples.map((s) => s.data)], { type: 'video/mp4' });
   }
 
   _moov(firstOffset) {

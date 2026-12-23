@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <title>MOSAIK — two photos or videos, one panorama</title>
-  <meta name="description" content="Merge two photos or videos into a panorama video with a living mosaic seam, ready to post as a carousel.">
+  <title>MOSAIK: photos and videos, one long panorama</title>
+  <meta name="description" content="Join up to 20 photos and videos into one long panorama with living mosaic seams, ready to post as a carousel.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 4'%3E%3Crect width='4' height='4'/%3E%3Crect x='2' width='2' height='2' fill='%23fff'/%3E%3Crect y='2' x='1' width='1' height='1' fill='%23fff'/%3E%3Crect y='3' x='3' width='1' height='1' fill='%23fff'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -13,43 +13,39 @@
   <main>
     <header>
       <div class="brand"><span class="logo" aria-hidden="true"></span>MOSAIK</div>
-      <p class="sub">Pick two photos or videos and join them with a living mosaic of squares. Make a carousel that pinches into one panorama, or a single video where the first turns into the second.</p>
+      <p class="sub">Pick two or more photos and videos and join them with a living mosaic of squares. Make a carousel that pinches into one long panorama, or a single video where each one turns into the next.</p>
     </header>
 
-    <section class="block">
+    <section class="block lock">
       <div class="label"><span>01</span> Mode</div>
       <div class="modes" id="modes">
         <button type="button" data-mode="carousel" class="on">
           <i class="ic-carousel" aria-hidden="true"><b></b><b></b></i>
-          <span>Carousel panorama<small>Two slides that join into one panorama</small></span>
+          <span>Carousel panorama<small>One slide per photo or video, joined into one long panorama</small></span>
         </button>
         <button type="button" data-mode="single">
           <i class="ic-single" aria-hidden="true"><b></b></i>
-          <span>Single video<small>One video: media 1 turns into media 2 through the mosaic</small></span>
+          <span>Single video<small>One video: each photo or video turns into the next through the mosaic</small></span>
         </button>
       </div>
     </section>
 
-    <section class="block">
-      <div class="label"><span>02</span> Media</div>
-      <div class="pickers">
-        <label class="pick" id="pickA">
-          <input type="file" accept="image/*,video/*" data-idx="0">
-          <span class="ph"><b>+</b><em class="nA">Left</em><small>photo / video</small></span>
-          <img alt=""><video muted loop playsinline></video>
-          <span class="tag"></span>
-        </label>
-        <label class="pick" id="pickB">
-          <input type="file" accept="image/*,video/*" data-idx="1">
-          <span class="ph"><b>+</b><em class="nB">Right</em><small>photo / video</small></span>
-          <img alt=""><video muted loop playsinline></video>
-          <span class="tag"></span>
+    <section class="block lock">
+      <div class="label"><span>02</span> Media <em class="count" id="count"></em></div>
+      <div class="media none" id="media">
+        <label class="pick add" id="addTile">
+          <input type="file" id="add" accept="image/*,video/*" multiple>
+          <span class="ph"><b>+</b><em id="addText">Add media</em><small>photos / videos</small></span>
         </label>
       </div>
-      <button class="link" id="swap" type="button" disabled>⇄ Swap order</button>
+      <p class="note" id="mediaNote" role="status" hidden></p>
+      <div class="links">
+        <button class="link" id="reverse" type="button" disabled>⇄ Swap order</button>
+        <button class="link" id="clear" type="button" hidden>✕ Clear all</button>
+      </div>
     </section>
 
-    <section class="block">
+    <section class="block lock">
       <div class="label"><span>03</span> <em id="ratioTitle">Ratio per slide</em></div>
       <div class="ratios" id="ratios">
         <button type="button" data-r="4:5" class="on"><i style="--w:4;--h:5"></i>4:5<small>Feed</small></button>
@@ -60,6 +56,7 @@
         <button type="button" data-r="16:9"><i style="--w:16;--h:9"></i>16:9<small>Wide</small></button>
       </div>
       <p class="note" id="ratioNote"></p>
+      <p class="note" id="panoNote" hidden>Phones can't play videos wider than 3840 px, so the panorama file is scaled down to fit. Your slides keep full quality.</p>
     </section>
 
     <section class="block">
@@ -70,15 +67,19 @@
         </div>
       </div>
       <div class="stage" id="stage">
-        <canvas id="view"></canvas>
-        <div class="empty" id="empty"><div class="grid-art" aria-hidden="true"></div>Preview appears once both are picked</div>
+        <div class="scroller" id="scroller"><canvas id="view"></canvas></div>
+        <div class="empty" id="empty"><div class="grid-art" aria-hidden="true"></div>Preview appears once you add two or more</div>
       </div>
+      <p class="note" id="swipe" hidden></p>
     </section>
 
-    <details class="block settings">
+    <details class="block settings lock">
       <summary class="label"><span>05</span> Settings <em>+</em></summary>
-      <label>Duration <output id="durOut"></output>
+      <label id="durRow">Duration <output id="durOut"></output>
         <input type="range" id="dur" min="3" max="30" step="1" value="6">
+      </label>
+      <label id="eachRow" hidden>Time each <output id="eachOut"></output>
+        <input type="range" id="each" min="1" max="15" step="0.5" value="3">
       </label>
       <label id="transRow" hidden>Transition length <output id="transOut"></output>
         <input type="range" id="trans" min="0.5" max="4" step="0.1" value="1.5">
@@ -104,12 +105,15 @@
     <div class="progress" id="progress" hidden>
       <div class="bar"><span id="bar"></span></div>
       <p id="status">Getting ready…</p>
+      <button type="button" class="link" id="cancel" hidden>✕ Cancel</button>
     </div>
 
     <section class="block results" id="results" hidden>
       <div class="label"><span>06</span> Result</div>
       <p class="note" id="resultHint"></p>
-      <button type="button" class="primary" id="shareCarousel" hidden>Share both slides (carousel)</button>
+      <div class="shares" id="shares"></div>
+      <div class="slides" id="slides"></div>
+      <button type="button" class="link" id="saveAll" hidden></button>
       <div class="files" id="files"></div>
     </section>
 
